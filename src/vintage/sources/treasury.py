@@ -19,9 +19,9 @@ from .. import envelope
 from ..http import SourceError, get_bytes
 
 SOURCE = "us-treasury"
+# Treasury retired the old daily-treasury-rates.csv query in late 2026; the yearly archive files replaced it.
 CSV_URL = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
-           "daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve"
-           "&field_tdr_date_value={year}&page&_format=csv")
+           "daily-treasury-rate-archives/par-yield-curve-rates-{year}.csv")
 HOME = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
         "TextView?type=daily_treasury_yield_curve")
 
