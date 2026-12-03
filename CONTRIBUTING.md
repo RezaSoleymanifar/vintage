@@ -74,24 +74,13 @@ Not "does it return rows". The network tests barely matter. What matters:
 `tests/test_holdings_macro.py` is the pattern. Most of it runs offline against a
 fixture pasted from a real payload.
 
-## Sources worth adding
-
-`DATA_ROADMAP.md` has candidates that were probed and returned real payloads,
-with sizes and the honest caveat for each. Five are open right now, and two of
-them are things that should already exist: Shiller's monthly S&P back to **1871**,
-which extends our history fifty-five years past Ken French, and the Welch-Goyal
-predictor file that nearly every return-predictability paper is scored against.
-
 ## Running things
 
 ```bash
 uv sync --group dev
 uv run pytest -q                 # offline, fast
 uv run pytest -q -m network      # hits the real endpoints
-uv run python tools/build_coverage.py   # regenerate COVERAGE.md from the registry
 ```
-
-`COVERAGE.md` is generated. Edit the registry, not the document.
 
 ## The bar
 

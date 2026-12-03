@@ -12,7 +12,6 @@ from vintage import registry
         ("dei:EntityCommonStockSharesOutstanding", "sec-edgar-xbrl"),
         ("price:adjclose", "prices"),
         ("fred:CPIAUCSL", "fred"),
-        ("french:ff3", "french"),
         ("filing:8-K", "sec-edgar-filings"),
     ],
 )

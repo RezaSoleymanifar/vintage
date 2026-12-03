@@ -76,7 +76,7 @@ def test_frame_survives_an_unparseable_date():
 
 
 def test_public_api_is_exported():
-    for name in ("prices", "panel", "claim", "factors", "backtest", "trials"):
+    for name in ("prices", "panel", "macro", "backtest", "trials"):
         assert hasattr(v, name), name
     assert set(v.__all__) - {"__version__"} <= set(dir(v))
 

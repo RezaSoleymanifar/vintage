@@ -3,7 +3,7 @@
 import asyncio
 import json
 
-from vintage.server import backtest, benchmark, discover, events, fetch, resolve, status
+from vintage.server import backtest, discover, events, fetch, resolve, status
 
 UNIVERSE = ["AAPL", "MSFT", "JNJ", "XOM", "PG", "KO", "WMT", "JPM", "CAT", "MRK"]
 
@@ -30,8 +30,6 @@ async def main():
         ["row_count", "warnings", "restatements"],
     )
 
-    show("fetch french:ff3", await fetch("french:ff3", limit=3), ["row_count", "sources", "rows"])
-
     show("fetch price:close @AAPL", await fetch("price:close", entity="AAPL", limit=2), ["row_count", "rows"])
 
     show("events AAPL", await events("AAPL", limit=6), ["form_counts", "row_count"])
@@ -57,8 +55,6 @@ async def main():
     print(json.dumps(
         run3.get("validation", {}).get("multiple_testing", {}), indent=2
     ))
-
-    show("benchmark run1 vs ff3", await benchmark(run["run_id"], "ff3"), ["result"], chars=1200)
 
     show("status", await status(), ["cache", "fred_key_configured", "specs_tried_this_session"])
 

@@ -7,7 +7,7 @@ import pytest
 from vintage import __version__
 from vintage.server import mcp, resolve, status
 
-VERBS = {"resolve", "discover", "fetch", "events", "backtest", "benchmark"}
+VERBS = {"resolve", "discover", "fetch", "events", "backtest"}
 
 # Two tools that are not verbs: `status` reports the server's own state and
 # `capabilities` describes the surface. Neither is a data source, and the list

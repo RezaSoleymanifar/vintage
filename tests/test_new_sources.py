@@ -7,7 +7,7 @@ that is what differs between them and is easy to get quietly wrong.
 import pytest
 
 from vintage import envelope, registry
-from vintage.sources import apewisdom, coinbase, finra
+from vintage.sources import coinbase, finra
 
 
 @pytest.mark.parametrize(
@@ -15,7 +15,6 @@ from vintage.sources import apewisdom, coinbase, finra
     [
         ("crypto:close", "crypto"),
         ("short:short_ratio", "finra"),
-        ("ape:all-stocks", "apewisdom"),
     ],
 )
 def test_new_prefixes_route(field, expected):
@@ -23,7 +22,7 @@ def test_new_prefixes_route(field, expected):
 
 
 def test_all_new_sources_are_keyless():
-    for name in ("coinbase-exchange", "finra-short-volume", "apewisdom"):
+    for name in ("coinbase-exchange", "finra-short-volume"):
         entry = next(s for s in registry.SOURCES if s["source"] == name)
         assert entry["key_required"] is False
 
@@ -89,51 +88,6 @@ def test_short_volume_is_not_confused_with_short_interest():
     assert "flow" in joined
 
 
-# ----------------------------------------------------------------- apewisdom
-
-
-def test_every_filter_is_discoverable():
-    fields = {c["field"] for c in apewisdom.catalog()}
-    assert "ape:all-stocks" in fields
-    assert "ape:all-crypto" in fields
-    assert len(fields) == len(apewisdom.FILTERS)
-
-
-@pytest.mark.asyncio
-async def test_unknown_filter_lists_the_real_ones():
-    with pytest.raises(apewisdom.SourceError) as exc:
-        await apewisdom.mentions("r/superstonk")
-    assert "all-stocks" in str(exc.value)
-
-
-@pytest.mark.parametrize(
-    "now,before,expected",
-    [(150, 100, 0.5), (50, 100, -0.5), (100, 0, None), (None, 100, None), (100, None, None)],
-)
-def test_mention_change_handles_the_degenerate_cases(now, before, expected):
-    assert apewisdom._delta(now, before) == expected
-
-
-def test_sentiment_warns_that_history_starts_when_you_record_it():
-    """The honest limitation, and the reason this source is worth having."""
-    joined = " ".join(apewisdom.warnings_for([])).lower()
-    assert "no history endpoint" in joined
-    assert "re-scoring old posts" in joined
-
-
-def test_sentiment_is_not_dressed_up_as_a_filing():
-    assert "not a filing" in " ".join(apewisdom.warnings_for([])).lower()
-
-
-@pytest.mark.network
-@pytest.mark.asyncio
-async def test_sentiment_rows_are_stamped_with_the_fetch_time():
-    """known_at must be when we looked, since upstream asserts no date."""
-    rows = await apewisdom.mentions("all-stocks", limit=5)
-    assert rows
-    for r in rows:
-        assert r["vintage"] == "observed-at-fetch"
-        assert r["known_at"] and "T" in r["known_at"]
 
 
 @pytest.mark.network

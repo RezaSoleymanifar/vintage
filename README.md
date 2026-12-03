@@ -18,25 +18,8 @@ Vintage is that glue, written once, served over [MCP](https://modelcontextprotoc
 </p>
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="Twenty-two free financial data sources — SEC EDGAR, Form 13F, House and Senate STOCK Act disclosures, FRED, ECB, US Treasury, BLS, BEA, CFTC, CBOE, FINRA, Coinbase, Ken French and more — federated behind one interface, with every row carrying both the date it describes and the date it became public" width="100%">
+  <img src="assets/architecture.svg" alt="Free financial data sources — SEC EDGAR, Form 13F, Form 4, House and Senate STOCK Act disclosures, FRED, US Treasury, BLS, CFTC, CBOE, FINRA, Coinbase, Yahoo — federated behind one interface, with every row carrying both the date it describes and the date it became public" width="100%">
 </p>
-
-<p align="center">
-  <a href="https://rezasoleymanifar.github.io/vintage/"><img src="assets/demo.gif" alt="A Claude session: install Vintage, backtest three signals, watch the deflated Sharpe collapse to 0.09" width="100%"></a>
-</p>
-
-<p align="center">
-  <a href="https://rezasoleymanifar.github.io/vintage/"><b>rezasoleymanifar.github.io/vintage</b></a>
-</p>
-
-
-## What people use it for
-
-<p align="center">
-  <a href="https://rezasoleymanifar.github.io/vintage/"><img src="assets/showcase.gif" alt="Two questions answered: whether Apple restated its 2019 revenue, and a Sharpe of 2.14 collapsing to 0.09 once 41 trials are counted" width="100%"></a>
-</p>
-
-<p align="center"><sub>Two of four scenes — <a href="https://rezasoleymanifar.github.io/vintage/">see the full reel on the site</a>.</sub></p>
 
 ## Install
 
@@ -104,13 +87,10 @@ v.prices("AAPL", start="2020-01-01")          # daily prices, with known_at
 v.panel(["AAPL", "MSFT", "JNJ"])              # dates x tickers
 v.fundamentals("AAPL", "us-gaap:Assets", as_of="2020-01-01")
 v.restatements("AAPL", "us-gaap:Assets")      # periods reported twice, differently
-v.factors("ff3")                              # Ken French, wide
 v.macro("DGS10", as_of="2008-09-15")          # ALFRED first-release vintage
-v.claim("Mom12m")                             # what the paper claimed
-v.claims(price_only=True)                     # the 56 replicable with free data
 v.crypto("BTC-USD")
 v.short_volume("AAPL")
-v.sentiment("wallstreetbets")
+v.positioning("SP500")                        # CFTC futures positioning
 ```
 
 `known_at` is kept as a column on every frame rather than dropped for tidiness —
@@ -152,7 +132,7 @@ Sources that cannot supply an honest `known_at` are flagged `UNKNOWN_VINTAGE` ra
 
 All six say the same thing: the data you have today is not what people saw back then.
 
-## Six verbs
+## Five verbs
 
 Source is a parameter, never a separate tool. Twenty more sources adds zero tools.
 
@@ -163,7 +143,6 @@ Source is a parameter, never a separate tool. Twenty more sources adds zero tool
 | `fetch` | The workhorse. Any field, any source, with `as_of` |
 | `events` | Filing timeline with exact public timestamps |
 | `backtest` | Cross-sectional signal → returns, costs, held-out paths |
-| `benchmark` | Your returns → correlation and alpha vs published factors |
 
 Plus `status` for cache size, keys, and how many specs you have tried.
 
@@ -192,19 +171,9 @@ Citations are references, not endorsements — none of these authors is affiliat
 
 ## Where the data comes from
 
-<table>
-<tr>
-<td align="center"><b>100</b><br><sub>years, July 1926 to this morning</sub></td>
-<td align="center"><b>331</b><br><sub>published anomalies, with claims</sub></td>
-<td align="center"><b>18</b><br><sub>sources, six verbs</sub></td>
-<td align="center"><b>10,398</b><br><sub>ticker-mapped US filers</sub></td>
-<td align="center"><b>800k+</b><br><sub>macro series with vintages</sub></td>
-</tr>
-</table>
+Every source below is free; FRED needs a free key.
 
-**A century of market history, twenty-two sources, and twenty of them need no key at all.** The Fama-French factors start in July 1926 and the SEC filing stream runs to this morning — Vintage covers both ends from the same six verbs.
-
-**Most of these are the primary source** — not a reseller, not a scraper. The filings come from the regulator that receives them, the macro series from the central bank that publishes them, and the factors from the university that computes them.
+**Most of these are the primary source** — not a reseller, not a scraper. The filings come from the regulator that receives them, the macro series from the central bank that publishes them,.
 
 @remove all emojis and just print list of soruceswith icons for them. 
 | Source | Standing | Covers | Key | Point-in-time |
@@ -212,29 +181,24 @@ Citations are references, not endorsements — none of these authors is affiliat
 | **SEC EDGAR XBRL** | Primary · US regulator | Every concept every US filer has tagged, with accession number and filing date on each figure. Restatements arrive as rows, never as an overwrite. | none | ✅ native filing dates |
 | **SEC filings stream** | Primary · US regulator | 8-K, 10-K, 10-Q, Form 4, 13D/G — timestamped to the second EDGAR accepted them. | none | ✅ exact timestamps |
 | **FRED / ALFRED** | Primary · central bank | Federal Reserve Bank of St. Louis. ALFRED keeps first releases, so you can ask what CPI looked like *that morning*. | free | ✅ first-release vintages |
-| **Ken French Data Library** | Primary · academic | Dartmouth. FF3, FF5, momentum, daily FF3, 49 industry portfolios — from where the authors publish them. | none | ❌ rebuilt each release |
-| **Open Source Asset Pricing** | Primary · academic | Chen & Zimmermann. 331 published predictors with claimed return, t-stat, sample window and an implementable definition. `openap:Mom12m` returns Jegadeesh-Titman's 1.31%/mo, t=3.74. | none | ✅ claims dated to publication year |
+| **SEC Form 4** | Primary · US regulator | Insider buys and sells, with the filing timestamp. | none | ✅ filing dates |
+| **House and Senate disclosures** | Senate eFD (primary) · House via House Stock Watcher (community mirror of Clerk filings) | Members' trades under the STOCK Act, with the transaction date and the disclosure date, up to 45 days apart. | none | ✅ disclosure date kept |
 | **SEC Form 13F** | Primary · US regulator | Institutional equity holdings for every manager over $100m. Quarter end and filing date are up to 45 days apart and both are kept, so `as_of` returns the book that was actually public. | none | ✅ quarter end vs filing date |
-| **SEC Form 25** | Primary · US regulator | Every delisting on record — 36,830 filings across 11,614 companies. The correction for a universe built from names that still exist. | none | ✅ filing dates, never revised |
-| **SEC XBRL frames** | Primary · US regulator | One concept across every filer in a single call. 6,289 companies in 840 KB — the shape a cross-sectional sort needs. | none | ❌ carries the accession, not its date |
 | **US Treasury** | Primary · US government | The par yield curve, 14 tenors from one month to thirty years, published each business day. | none | ✅ never revised |
 | **CFTC** | Primary · US regulator | Commitments of Traders. Tuesday's positioning by trader class, released the following Friday, and the lag is preserved. | none | ✅ lag preserved in `known_at` |
 | **Bureau of Labor Statistics** | Primary · US agency | CPI down to item strata, payrolls, JOLTS, wages, productivity. Any series id, not a curated shortlist. | optional | ❌ ships no release date |
-| **Bureau of Economic Analysis** | Primary · US agency | The national accounts. One call returns every line of a NIPA table rather than one series at a time. | free | ❌ current estimate only |
-| **European Central Bank** | Primary · central bank | Daily FX reference rates since 1999, plus any cross derived from two euro legs and labelled as derived. | none | ✅ published once, never revised |
 | **CBOE** | Primary · exchange | VIX and the whole volatility family — term structure, VVIX, SKEW — back to 1990. | none | ✅ index levels are not revised |
 | **FINRA** | Primary · US regulator | Daily short sale volume per symbol, published after each close and never revised. Short *volume*, not short interest. | none | ✅ never revised |
 | **Coinbase Exchange** | Exchange | Crypto OHLCV, every listed pair. | none | ✅ trade prints are never restated |
-| **ApeWisdom** | Community | Forum mention ranks across ~15 subreddits. No history upstream — rows are stamped when Vintage fetched them. | none | ⏩ forward only, from the day you record |
 | **Yahoo Finance** | Third party | Daily OHLCV and adjusted close, decades deep. | none | ⚠️ adjusted retroactively, flagged on every row |
 
-**[COVERAGE.md](COVERAGE.md) is the full field-by-field catalogue** — every prefix, every dataset, every signal, with measured coverage spans. It is generated from the registry, so it cannot drift from the code.
+Call `capabilities` for the full field-by-field catalogue, generated from the registry.
 
 Counts current as of August 2026. Vintage redistributes none of this — each upstream source keeps its own terms.
 
 ## Cache
 
-Gzipped JSON in `~/.cache/vintage`, tiered by how mutable the data is: closed periods never refetch, academic datasets monthly, current fundamentals daily, prices per session. An hour of conversation is roughly 20 upstream calls.
+Gzipped JSON in `~/.cache/vintage`, tiered by how mutable the data is: closed periods never refetch, current fundamentals daily, prices per session. An hour of conversation is roughly 20 upstream calls.
 
 ## Known gaps
 
@@ -242,7 +206,7 @@ Stated plainly, because the alternative is shipping a bad substitute:
 
 Data:
 
-- **Survivorship** — universes are current-listing only. Form 25 delistings are the next build and the backtester warns until then.
+- **Survivorship** — universes are current-listing only, and the backtester warns about it on every run.
 - **Analyst estimates** — no free source exists.
 - **Historical options chains** — paid everywhere.
 - **Point-in-time index membership** — licensed by S&P and MSCI.
@@ -264,7 +228,7 @@ uv sync --group dev
 uv run pytest
 ```
 
-`smoke_test.py` exercises all six verbs against the live sources — useful before a release, and it needs network.
+`smoke_test.py` exercises all five verbs against the live sources — useful before a release, and it needs network.
 
 ## License
 

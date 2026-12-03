@@ -1,1 +1,1 @@
-"""Backtesting and benchmarking. Point-in-time by construction."""
+"""Backtesting and validation. Point-in-time by construction."""

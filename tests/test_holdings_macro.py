@@ -9,14 +9,13 @@ UNIT_MULT. Those are what these tests guard.
 import pytest
 
 from vintage import envelope, registry
-from vintage.sources import bea, bls, thirteenf
+from vintage.sources import bls, thirteenf
 
 
 @pytest.mark.parametrize("field,expected", [
     ("13f:value", "thirteenf"),
     ("13f:shares", "thirteenf"),
     ("bls:CUUR0000SA0", "bls"),
-    ("bea:T10101", "bea"),
 ])
 def test_prefixes_route(field, expected):
     assert registry.route(field) == expected
@@ -24,7 +23,7 @@ def test_prefixes_route(field, expected):
 
 def test_the_new_sources_are_declared():
     named = {s["source"] for s in registry.SOURCES}
-    assert {"sec-form-13f", "bls", "bea"} <= named
+    assert {"sec-form-13f", "bls"} <= named
 
 
 # ------------------------------------------------------------------ 13F units
@@ -246,50 +245,6 @@ def test_the_curated_shortlist_covers_the_headline_prints():
 
 
 # ------------------------------------------------------------------------ BEA
-
-
-@pytest.mark.parametrize("spec,expected", [
-    ("T10101", ("NIPA", "T10101", None)),
-    ("t10101", ("NIPA", "T10101", None)),
-    ("NIPA/T20600", ("NIPA", "T20600", None)),
-    ("NIPA/T20600/M", ("NIPA", "T20600", "M")),
-])
-def test_bea_specs_parse(spec, expected):
-    assert bea.parse_spec(spec) == expected
-
-
-@pytest.mark.parametrize("raw,expected", [
-    ("2024Q1", ("2024-03-31", "quarterly")),
-    ("2024Q4", ("2024-12-31", "quarterly")),
-    ("2024M02", ("2024-02-29", "monthly")),
-    ("2024", ("2024-12-31", "annual")),
-    ("2024M13", (None, "unknown")),
-    ("", (None, "unknown")),
-])
-def test_bea_periods_parse(raw, expected):
-    assert bea.period_end(raw) == expected
-
-
-def test_bea_says_the_number_is_not_the_first_print():
-    """GDP is published three times before the first annual revision. This is
-    the single most common way a macro backtest looks ahead."""
-    notes = bea.warnings_for("T10101", [{"entity": "T10101:L1", "observed_at": "2024-03-31"}])
-    assert "advance estimate" in notes[0]
-    assert "fred:GDPC1" in notes[0]
-
-
-@pytest.mark.asyncio
-async def test_bea_without_a_key_says_where_to_get_one():
-    with pytest.raises(bea.SourceError) as exc:
-        await bea.table("T10101")
-    assert "apps.bea.gov/API/signup" in str(exc.value)
-
-
-@pytest.mark.asyncio
-async def test_an_impossible_frequency_is_refused_before_the_call():
-    with pytest.raises(bea.SourceError) as exc:
-        await bea.table("T10101", frequency="D")
-    assert "A, Q or M" in str(exc.value)
 
 
 # --------------------------------------------------------------------- network

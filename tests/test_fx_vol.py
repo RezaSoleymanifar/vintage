@@ -8,14 +8,13 @@ cross rate is labelled as derived rather than passed off as a traded quote.
 import pytest
 
 from vintage import envelope, registry
-from vintage.sources import cboe, ecb
+from vintage.sources import cboe
 
 
 # ------------------------------------------------------------------- routing
 
 
 @pytest.mark.parametrize("field,expected", [
-    ("fx:EURUSD", "ecb"),
     ("vol:VIX", "cboe"),
     ("price:close", "prices"),
 ])
@@ -24,7 +23,7 @@ def test_prefixes_route(field, expected):
 
 
 def test_both_sources_are_keyless():
-    for name in ("ecb-reference-rates", "cboe-indices"):
+    for name in ("cboe-indices",):
         entry = next(s for s in registry.SOURCES if s["source"] == name)
         assert entry["key_required"] is False
 
@@ -37,41 +36,6 @@ def test_indices_are_discoverable_by_name():
 
 
 # ------------------------------------------------------------------------ fx
-
-
-@pytest.mark.parametrize("raw,expected", [
-    ("EURUSD", ("EUR", "USD")),
-    ("usdjpy", ("USD", "JPY")),
-    ("USD/JPY", ("USD", "JPY")),
-    ("gbp-chf", ("GBP", "CHF")),
-    ("USD", ("EUR", "USD")),          # a bare code is quoted against the euro
-])
-def test_pairs_parse(raw, expected):
-    assert ecb.parse_pair(raw) == expected
-
-
-def test_a_nonsense_pair_says_what_a_pair_looks_like():
-    with pytest.raises(ecb.SourceError) as exc:
-        ecb.parse_pair("DOLLARS")
-    assert "EURUSD" in str(exc.value)
-
-
-def test_cross_rates_are_declared_as_derived():
-    """Arithmetic on two reference rates is not a broker's fix, and saying so
-    is the difference between a data source and a trap."""
-    note = ecb.warnings_for("USDJPY")
-    assert note and "cross rate" in note[0]
-    assert "will not match a broker" in note[0]
-
-
-def test_euro_pairs_need_no_such_warning():
-    assert ecb.warnings_for("EURUSD") == []
-    assert ecb.warnings_for("JPY") == []
-
-
-def test_fx_catalog_covers_the_majors():
-    fields = {c["field"] for c in ecb.catalog()}
-    assert {"fx:EURUSD", "fx:EURJPY", "fx:EURGBP"} <= fields
 
 
 # ------------------------------------------------------------------ vix family
@@ -108,28 +72,6 @@ def test_index_levels_are_not_sold_as_option_chains():
 
 
 # ------------------------------------------------------------------- network
-
-
-@pytest.mark.network
-@pytest.mark.asyncio
-async def test_ecb_rates_are_as_filed():
-    rows = await ecb.rates("EURUSD", start="2024-01-01")
-    assert rows
-    assert all(r["vintage"] == envelope.AS_FILED for r in rows)
-    assert all(r["known_at"] == r["observed_at"] for r in rows)
-
-
-@pytest.mark.network
-@pytest.mark.asyncio
-async def test_a_cross_rate_is_the_ratio_of_its_legs():
-    usdjpy = {r["observed_at"]: r["value"] for r in
-              await ecb.rates("USDJPY", start="2024-06-01", end="2024-06-30")}
-    eurusd = {r["observed_at"]: r["value"] for r in
-              await ecb.rates("EURUSD", start="2024-06-01", end="2024-06-30")}
-    eurjpy = {r["observed_at"]: r["value"] for r in
-              await ecb.rates("EURJPY", start="2024-06-01", end="2024-06-30")}
-    day = sorted(set(usdjpy) & set(eurusd) & set(eurjpy))[0]
-    assert usdjpy[day] == pytest.approx(eurjpy[day] / eurusd[day], rel=1e-6)
 
 
 @pytest.mark.network
