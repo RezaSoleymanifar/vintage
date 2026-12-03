@@ -38,7 +38,8 @@ MARKETS = {
     "USD": "USD INDEX",
     "EUR": "EURO FX",
     "JPY": "JAPANESE YEN",
-    "10Y": "10 YEAR U.S. TREASURY NOTES",
+    # CFTC renamed it on 2022-02-08; both names, newest first, so the history is unbroken.
+    "10Y": ("UST 10Y NOTE", "10-YEAR U.S. TREASURY NOTES"),
     "VIX": "VIX FUTURES",
 }
 
@@ -52,9 +53,13 @@ MEASURES = {
 PUBLICATION_LAG_DAYS = 3          # Tuesday observation, Friday release
 
 
+def _names(name) -> tuple:
+    return name if isinstance(name, tuple) else (name,)
+
+
 def catalog() -> list[dict[str, Any]]:
     return [
-        {"field": f"cot:{key}", "label": f"CFTC positioning, {name}",
+        {"field": f"cot:{key}", "label": f"CFTC positioning, {_names(name)[0]}",
          "source": SOURCE, "vintage": envelope.AS_FILED}
         for key, name in MARKETS.items()
     ]
@@ -73,7 +78,8 @@ async def positioning(market: str = "SP500", *, measure: str = "noncommercial_ne
     # Market names contain ampersands ("E-MINI S&P 500"), which silently
     # truncate the query string and come back as a 400 rather than an empty
     # result. Encode the whole clause.
-    where = quote(f"starts_with(market_and_exchange_names,'{name}')", safe="")
+    clause = " OR ".join(f"starts_with(market_and_exchange_names,'{n}')" for n in _names(name))
+    where = quote(clause, safe="")
     order = quote("report_date_as_yyyy_mm_dd DESC", safe="")
     url = f"{LEGACY}?$where={where}&$order={order}&$limit={int(limit)}"
     payload = await get_json(url, tier="daily")
