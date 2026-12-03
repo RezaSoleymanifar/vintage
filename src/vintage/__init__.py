@@ -2,24 +2,18 @@
 
     import vintage as v
     v.prices("AAPL")
-    v.claim("Mom12m")
+    v.macro("CPIAUCSL")
 
 Every function is documented in `vintage.sdk`. The MCP server lives in
-`vintage.server` and exposes the same data behind six verbs.
+`vintage.server` and exposes the same data behind five verbs.
 """
 
 __version__ = "0.9.0"
 
 from .sdk import (  # noqa: F401
     backtest,
-    claim,
-    claims,
-    cross_section,
     corporate_actions,
     crypto,
-    delistings,
-    factors,
-    fx,
     filings,
     frame,
     index,
@@ -29,14 +23,12 @@ from .sdk import (  # noqa: F401
     positioning,
     prices,
     resolve,
-    survivorship_warning,
     restatements,
     returns,
     search,
     sectors,
     splits,
     overfitting_probability,
-    sentiment,
     short_volume,
     signals,
     sources,
@@ -47,9 +39,9 @@ from .sdk import (  # noqa: F401
 
 __all__ = [
     "prices", "panel", "returns", "crypto", "corporate_actions", "fundamentals", "restatements",
-    "filings", "resolve", "factors", "macro", "claim", "claims", "short_volume",
-    "sentiment", "search", "sources", "signals", "backtest", "trials", "frame",
-    "delistings", "survivorship_warning", "fx", "volatility", "index",
-    "cross_section", "treasury_yields", "positioning", "sectors", "splits", "overfitting_probability",
+    "filings", "resolve", "macro", "short_volume",
+    "search", "sources", "signals", "backtest", "trials", "frame",
+    "volatility", "index",
+    "treasury_yields", "positioning", "sectors", "splits", "overfitting_probability",
     "__version__",
 ]

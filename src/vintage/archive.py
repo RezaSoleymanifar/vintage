@@ -3,9 +3,8 @@
 Most of Vintage reads. This writes. The distinction matters because a handful of
 sources publish only the present: ask them tomorrow and yesterday is gone, and no
 amount of money buys it back. EDGAR states a filer's *current* industry code with
-no date of change. ApeWisdom publishes the board as it stands. Ken French rebuilds
-the factor files on each release. Yahoo re-adjusts every historical close the
-morning after a split.
+no date of change. Yahoo re-adjusts every historical close the morning after a
+split.
 
 Recording those turns a read-only federation into an asset. Not a licensed one, a
 created one: the history exists because something was running, which is why it
@@ -188,10 +187,7 @@ class Archive:
 # check coverage by identity instead of guessing from substrings.
 COVERS = {
     "sector-sic": "sec-edgar-sic",
-    "ape-boards": "apewisdom",
-    "french-ff3": "ken-french-data-library",
     "price-as-printed": "yahoo-finance",
-    "frames-cross-section": "sec-xbrl-frames",
     "crypto-listings": "coinbase-exchange",
 }
 Target = tuple[str, str, str, Callable[[], Any]]
@@ -213,24 +209,11 @@ def targets() -> list[Target]:
          "Point-in-time industry labels are otherwise licensed, and every "
          "cross-sectional neutraliser needs one.",
          lambda: _rows(v.sectors(SIC_WATCHLIST))),
-        ("ape-boards", "hourly",
-         "ApeWisdom publishes the present board only. There is no history "
-         "endpoint and no way to buy last Tuesday.",
-         lambda: _rows(v.sentiment("all-stocks"))),
-        ("french-ff3", "monthly",
-         "The factor files are rebuilt on each release, so a number can change "
-         "with no record that it did.",
-         lambda: _rows(v.factors("ff3").tail(6))),
         ("price-as-printed", "daily",
          "Yahoo re-adjusts every historical close the morning after a split or "
          "dividend, so today's history is not what anyone traded on. Recording "
          "the close as printed keeps the unadjusted series.",
          lambda: _rows(v.prices("AAPL", field="close").tail(3))),
-        ("frames-cross-section", "daily",
-         "A frame is every filer on one concept but carries no filing date. "
-         "Snapshotting it dates the cross-section, which is what a sort needs "
-         "and what the endpoint refuses to give.",
-         lambda: _rows(v.cross_section("Assets", "CY2025Q4I").head(400))),
         ("crypto-listings", "daily",
          "Coinbase lists currently-traded products only. Recording the list is "
          "the only way to know what was tradable then, which is crypto "

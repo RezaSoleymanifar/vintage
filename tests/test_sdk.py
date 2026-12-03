@@ -76,7 +76,7 @@ def test_frame_survives_an_unparseable_date():
 
 
 def test_public_api_is_exported():
-    for name in ("prices", "panel", "claim", "factors", "backtest", "trials"):
+    for name in ("prices", "panel", "macro", "backtest", "trials"):
         assert hasattr(v, name), name
     assert set(v.__all__) - {"__version__"} <= set(dir(v))
 
@@ -124,14 +124,3 @@ def test_panel_is_dates_by_tickers():
     assert px.index.is_monotonic_increasing
 
 
-@pytest.mark.network
-def test_claim_returns_the_published_number():
-    c = v.claim("Mom12m")
-    assert c["value"] == pytest.approx(1.31, abs=0.01)
-    assert "Jegadeesh" in c["authors"]
-
-
-@pytest.mark.network
-def test_factors_come_back_wide():
-    ff3 = v.factors("ff3", start="2020-01-01")
-    assert {"Mkt-RF", "SMB", "HML", "RF"} <= set(ff3.columns)

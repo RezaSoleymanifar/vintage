@@ -87,9 +87,6 @@ def test_payload_is_self_describing():
     [
         ("holdings", "13f:"),
         ("short volume", "short:"),
-        ("published anomalies", "openap:"),
-        ("delisting", "delisting:"),
-        ("forum mention", "ape:"),
         ("fundamentals", "us-gaap:"),
     ],
 )

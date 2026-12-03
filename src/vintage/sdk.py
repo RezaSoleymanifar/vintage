@@ -36,22 +36,20 @@ from . import envelope, registry
 from .engine import backtest as _bt
 from .engine import honesty as _honesty
 from .engine import validation as _validation
-from .sources import (apewisdom, cboe, cftc, coinbase,
-                      delistings as _delistings, ecb, edgar, finra,
-                      frames as _frames, fred, french, openap,
+from .sources import (cboe, cftc, coinbase, edgar, finra, fred,
                       sector as _sector,
                       treasury as _treasury, yahoo)
 
 T = TypeVar("T")
 
 __all__ = [
-    "prices", "panel", "returns", "fundamentals", "filings", "factors", "macro",
-    "claim", "claims", "crypto", "short_volume", "sentiment",
+    "prices", "panel", "returns", "fundamentals", "filings", "macro",
+    "crypto", "short_volume",
     "resolve", "search", "sources", "signals", "backtest", "trials",
     "reset_trials", "frame",
-    "delistings", "survivorship_warning", "fx", "volatility", "index",
+    "volatility", "index",
     "sectors", "splits", "overfitting_probability",
-    "cross_section", "treasury_yields", "positioning",
+    "treasury_yields", "positioning",
     "corporate_actions",
 ]
 
@@ -162,18 +160,6 @@ def returns(prices_frame: pd.DataFrame, *, periods: int = 1) -> pd.DataFrame:
     return prices_frame.pct_change(periods).dropna(how="all")
 
 
-def cross_section(tag: str, period: str, *, taxonomy: str = "us-gaap",
-                  unit: str = "USD", limit: int = 10_000) -> pd.DataFrame:
-    """One accounting concept for every filer in a period.
-
-    The shape a cross-sectional sort needs, in one request rather than 6,000.
-    Balance-sheet concepts need the instant period form, CY2023Q1I.
-    """
-    return frame(_run(_frames.cross_section(tag, period, taxonomy=taxonomy,
-                                            unit=unit, limit=limit)))
-
-
-
 def sectors(entities: Iterable[str]) -> pd.DataFrame:
     """The industry label per name, for neutralizing a cross-section.
 
@@ -189,7 +175,6 @@ def sectors(entities: Iterable[str]) -> pd.DataFrame:
     return pd.DataFrame(rows)[
         ["entity", "ticker", "name", "sic", "sic_description", "division", "vintage"]
     ] if rows else pd.DataFrame()
-
 
 
 def splits(n_obs: int, *, folds: int = 5, horizon: int = 1,
@@ -242,14 +227,6 @@ def positioning(market: str = "SP500", *, measure: str = "noncommercial_net",
     """CFTC Commitments of Traders. Tuesday positions, Friday release, lag kept."""
     return frame(_run(cftc.positioning(market, measure=measure, limit=limit)),
                  value=measure)
-
-
-def fx(pair: str = "EURUSD", *, start: str | None = None,
-       end: str | None = None) -> pd.DataFrame:
-    """ECB daily reference rates. Published each afternoon, never revised, so
-    these are honestly point-in-time. Cross rates are derived from the two euro
-    legs."""
-    return frame(_run(ecb.rates(pair, start=start, end=end)), value=pair.upper())
 
 
 def volatility(symbol: str = "VIX", *, field: str = "close",
@@ -309,35 +286,11 @@ def resolve(identifier: str) -> dict[str, Any]:
 # ------------------------------------------------------- factors, macro, claims
 
 
-def factors(dataset: str = "ff3", *, start: str | None = None,
-            end: str | None = None, wide: bool = True) -> pd.DataFrame:
-    """Ken French factors. Wide by default, one column per factor."""
-    df = frame(_run(french.load(dataset)))
-    if wide and not df.empty and "field" in df:
-        df = df.pivot_table(index=df.index, columns="field", values="value")
-    return _window(df, start, end)
-
-
 def macro(series: str, *, start: str | None = None, end: str | None = None,
           as_of: str | None = None) -> pd.DataFrame:
     """A FRED series. With `as_of`, ALFRED's first-release vintage."""
     rows = _asof(_run(fred.observations(series, start=start, end=end)), as_of)
     return _window(frame(rows, value=series), start, end)
-
-
-def claim(acronym: str) -> dict[str, Any]:
-    """What a published paper claimed for one predictor, from Open Source
-    Asset Pricing. The number a replication has to beat."""
-    return _run(openap.get(acronym))
-
-
-def claims(*, price_only: bool = False) -> pd.DataFrame:
-    """All 331 documented predictors. `price_only` narrows to the subset
-    computable from price history alone."""
-    rows = _run(openap.load())
-    if price_only:
-        rows = openap.supported_only(rows)
-    return pd.DataFrame(rows)
 
 
 def short_volume(entity: str, *, days: int = 20,
@@ -346,41 +299,12 @@ def short_volume(entity: str, *, days: int = 20,
     return frame(_run(finra.short_volume(entity, days=days, field=field)), value=field)
 
 
-def sentiment(scope: str = "all-stocks", *, limit: int = 100) -> pd.DataFrame:
-    """Forum mention ranks, stamped with the moment they were fetched."""
-    return pd.DataFrame(_run(apewisdom.mentions(scope, limit=limit)))
-
-
-def delistings(*, start_year: int = 2003, as_of: str | None = None) -> pd.DataFrame:
-    """Every SEC Form 25 delisting, dated. The survivorship correction.
-
-    First call scans EDGAR's quarterly indexes and takes a couple of minutes;
-    closed quarters are immutable so it is cached after that. With `as_of`, only
-    companies that delisted *after* that date, which is exactly the set a
-    universe built today is missing.
-    """
-    rows = _delistings.load(start_year)
-    if as_of:
-        rows = [r for r in rows if r["known_at"] > as_of]
-    return frame(rows)
-
-
-def survivorship_warning(as_of: str | None = None) -> list[str]:
-    """How badly a universe built today misrepresents `as_of`."""
-    return _delistings.warnings_for(_delistings.load(), as_of)
-
-
 # ------------------------------------------------------------------- discovery
 
 
 def search(query: str, *, limit: int = 25) -> pd.DataFrame:
     """Plain-English search across the catalogs that need no key."""
-    hits = registry.search_static(query, limit=limit)
-    try:
-        hits += _run(openap.search(query, limit=8))
-    except Exception:
-        pass
-    return pd.DataFrame(hits)
+    return pd.DataFrame(registry.search_static(query, limit=limit))
 
 
 def sources() -> pd.DataFrame:

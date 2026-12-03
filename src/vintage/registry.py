@@ -9,24 +9,16 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from .sources import (apewisdom, bea, bls, cboe, cftc, congress, ecb, fred,
-                      french, insider, openap_ports, sector, thirteenf,
-                      treasury)
+from .sources import (bls, cboe, cftc, congress, fred, insider, sector,
+                      thirteenf, treasury)
 
 # Field prefix -> source. This is the router.
 PREFIXES = {
     "price:": "prices",
     "fred:": "fred",
-    "french:": "french",
-    "openap:": "openap",
-    "openapret:": "openap_ports",
-    "ape:": "apewisdom",
     "crypto:": "crypto",
     "short:": "finra",
-    "fx:": "ecb",
     "vol:": "cboe",
-    "delisting:": "delistings",
-    "frame:": "frames",
     "ust:": "treasury",
     "cot:": "cftc",
     "congress:": "congress",
@@ -34,7 +26,6 @@ PREFIXES = {
     "sector:": "sector",
     "13f:": "thirteenf",
     "bls:": "bls",
-    "bea:": "bea",
     "index:": "prices",
     "filing:": "sec-edgar-filings",
     "us-gaap:": "sec-edgar-xbrl",
@@ -68,21 +59,6 @@ SOURCES = [
         "note": "unofficial endpoint; Stooq is blocked behind a JS check as of 2026-08",
     },
     {
-        "source": "ken-french-data-library",
-        "covers": "Fama-French factors, momentum, industry portfolios",
-        "field_form": "french:ff3, french:ff5, french:momentum",
-        "point_in_time": "no, rebuilt on each release",
-        "key_required": False,
-    },
-    {
-        "source": "open-source-asset-pricing",
-        "covers": "331 published anomalies with the return and t-stat each paper claimed",
-        "field_form": "openap:Mom12m, or openap:* for all of them",
-        "point_in_time": "yes, claims are dated to their publication year",
-        "key_required": False,
-        "note": "Chen & Zimmermann. 56 of the 331 are price-only and replicable with Vintage today.",
-    },
-    {
         "source": "coinbase-exchange",
         "covers": "crypto OHLCV, every listed pair, no key",
         "field_form": "crypto:close (needs an entity like BTC-USD)",
@@ -98,21 +74,6 @@ SOURCES = [
         "key_required": False,
     },
     {
-        "source": "apewisdom",
-        "covers": "retail forum mention ranks across ~15 stock and crypto subreddits",
-        "field_form": "ape:all-stocks, ape:wallstreetbets, ape:all-crypto",
-        "point_in_time": "only forward, known_at is when Vintage fetched it",
-        "key_required": False,
-        "note": "No history endpoint upstream. Backtestable history starts the day you record it.",
-    },
-    {
-        "source": "ecb-reference-rates",
-        "covers": "daily FX reference rates against the euro, 1999 onward, plus cross rates",
-        "field_form": "fx:EURUSD, fx:USDJPY",
-        "point_in_time": "yes, published each afternoon and never revised",
-        "key_required": False,
-    },
-    {
         "source": "cboe-indices",
         "covers": "VIX and the volatility family: term structure, VVIX, SKEW",
         "field_form": "vol:VIX, vol:VIX3M, vol:SKEW",
@@ -121,36 +82,11 @@ SOURCES = [
         "note": "Index levels only. Historical option chains are paid everywhere.",
     },
     {
-        "source": "sec-form-25",
-        "covers": "every delisting on record: 36,830 filings, 11,614 companies, 2003 on",
-        "field_form": "delisting:form25",
-        "point_in_time": "yes, filing dates, never revised",
-        "key_required": False,
-        "note": "The survivorship correction. Complete from April 2006, partial before.",
-    },
-    {
-        "source": "sec-xbrl-frames",
-        "covers": "one concept across every filer in one call, the cross-section",
-        "field_form": "frame:us-gaap/Assets/CY2023Q1I",
-        "point_in_time": "no, carries the accession but not its filing date",
-        "key_required": False,
-        "note": "6,289 filers in one 840KB request. Use fetch per entity when the date matters.",
-    },
-    {
         "source": "us-treasury",
         "covers": "par yield curve, 14 tenors from 1 month to 30 years",
         "field_form": "ust:10y, ust:2y, ust:all",
         "point_in_time": "yes, published daily and never revised",
         "key_required": False,
-    },
-    {
-        "source": "open-source-asset-pricing-ports",
-        "covers": "the monthly long-short return each replicated predictor produced",
-        "field_form": "openapret:Mom12m",
-        "point_in_time": "no, the file is rebuilt on each release and old months can change",
-        "key_required": False,
-        "note": "What Chen & Zimmermann got, beside openap: which is what the paper "
-                "claimed. The series to calibrate an implementation against.",
     },
     {
         "source": "sec-edgar-sic",
@@ -212,14 +148,6 @@ SOURCES = [
         "note": "Keyless tier is 25 queries a day. Use fred: when the vintage matters.",
     },
     {
-        "source": "bea",
-        "covers": "the national accounts, every line of a NIPA table at once",
-        "field_form": "bea:T10101",
-        "point_in_time": "no, current estimate only, never the first print",
-        "key_required": True,
-        "note": "GDP is revised at least three times. ALFRED via fred: has the vintages.",
-    },
-    {
         "source": "fred",
         "covers": "800k macro series, with ALFRED first-release vintages",
         "field_form": "fred:CPIAUCSL",
@@ -257,9 +185,8 @@ def route(field: str) -> str | None:
 # The adapters `fetch` actually branches on. A prefix routing to anything else
 # is not fetchable, whatever the router says, `test_capabilities` enforces it.
 FETCH_ADAPTERS = {
-    "sec-edgar-xbrl", "prices", "fred", "french", "openap", "apewisdom",
-    "crypto", "finra", "ecb", "cboe", "delistings", "frames", "treasury",
-    "cftc", "congress", "insider", "thirteenf", "bls", "bea", "sector", "openap_ports",
+    "sec-edgar-xbrl", "prices", "fred", "crypto", "finra", "cboe", "treasury",
+    "cftc", "congress", "insider", "thirteenf", "bls", "sector",
 }
 
 # route() returns the adapter that answers; SOURCES names the publisher. They
@@ -270,16 +197,9 @@ ADAPTER_SOURCE = {
     "sec-edgar-filings": "sec-edgar-filings",
     "prices": "yahoo-finance",
     "fred": "fred",
-    "french": "ken-french-data-library",
-    "openap": "open-source-asset-pricing",
-    "openap_ports": "open-source-asset-pricing-ports",
-    "apewisdom": "apewisdom",
     "crypto": "coinbase-exchange",
     "finra": "finra-short-volume",
-    "ecb": "ecb-reference-rates",
     "cboe": "cboe-indices",
-    "delistings": "sec-form-25",
-    "frames": "sec-xbrl-frames",
     "treasury": "us-treasury",
     "cftc": "cftc-cot",
     "congress": "house-stock-watcher",
@@ -287,7 +207,6 @@ ADAPTER_SOURCE = {
     "sector": "sec-edgar-sic",
     "thirteenf": "sec-form-13f",
     "bls": "bls",
-    "bea": "bea",
 }
 
 # One row per prefix: the verb that serves it, whether it needs an entity, and
@@ -328,25 +247,9 @@ PREFIX_SPECS: dict[str, dict[str, Any]] = {
     "fred:": dict(verb="fetch", answers="800k macro series with ALFRED first-release vintages",
                   needs_entity=False, entity_example=None,
                   example_field="fred:CPIAUCSL", as_of="enforced"),
-    "french:": dict(verb="fetch", answers="Fama-French factors, momentum, industry portfolios",
-                    needs_entity=False, entity_example=None,
-                    example_field="french:ff3", as_of="none"),
-    "openap:": dict(verb="fetch", answers="331 published anomalies with the claim each paper made",
-                    needs_entity=False, entity_example=None,
-                    example_field="openap:Mom12m", as_of="enforced",
-                    note="openap:* returns the whole scoreboard."),
-    "ape:": dict(verb="fetch", answers="retail forum mention ranks, right now",
-                 needs_entity=False, entity_example=None,
-                 example_field="ape:all-stocks", as_of="none",
-                 note="No upstream history. known_at is the moment Vintage fetched it."),
     "crypto:": dict(verb="fetch", answers="crypto OHLCV from Coinbase",
                     needs_entity=True, entity_example="BTC-USD",
                     example_field="crypto:close", as_of="enforced"),
-    "openapret:": dict(verb="fetch",
-                       answers="the monthly long-short return the OSAP replication "
-                               "produced for a predictor",
-                       needs_entity=False, entity_example=None,
-                       example_field="openapret:Mom12m", as_of="none"),
     "sector:": dict(verb="fetch",
                     answers="the industry a company files under, SIC code and description",
                     needs_entity=True, entity_example="AAPL",
@@ -354,20 +257,9 @@ PREFIX_SPECS: dict[str, dict[str, Any]] = {
     "short:": dict(verb="fetch", answers="daily short volume and short ratio",
                    needs_entity=True, entity_example="AAPL",
                    example_field="short:short_ratio", as_of="enforced"),
-    "fx:": dict(verb="fetch", answers="ECB daily reference rates and cross rates",
-                needs_entity=False, entity_example=None,
-                example_field="fx:EURUSD", as_of="enforced"),
     "vol:": dict(verb="fetch", answers="the VIX family: term structure, VVIX, SKEW",
                  needs_entity=False, entity_example=None,
                  example_field="vol:VIX", as_of="enforced"),
-    "delisting:": dict(verb="fetch", answers="every Form 25 delisting since 2003",
-                       needs_entity=False, entity_example=None,
-                       example_field="delisting:form25", as_of="enforced",
-                       note="The survivorship correction for any historical universe."),
-    "frame:": dict(verb="fetch", answers="one concept across every filer at once",
-                   needs_entity=False, entity_example=None,
-                   example_field="frame:us-gaap/Assets/CY2023Q1I", as_of="none",
-                   note="Grammar is taxonomy/tag[/unit]/period. Fast, but undated."),
     "ust:": dict(verb="fetch", answers="Treasury par yield curve, 14 tenors",
                  needs_entity=False, entity_example=None,
                  example_field="ust:10y", as_of="enforced"),
@@ -394,10 +286,6 @@ PREFIX_SPECS: dict[str, dict[str, Any]] = {
                  needs_entity=False, entity_example=None,
                  example_field="bls:CUUR0000SA0", as_of="none",
                  note="25 queries a day without a key. Prefer fred: when vintage matters."),
-    "bea:": dict(verb="fetch", answers="the national accounts, a whole NIPA table at a time",
-                 needs_entity=False, entity_example=None,
-                 example_field="bea:T10101", as_of="none",
-                 note="Current estimate only. ALFRED via fred: has the first prints."),
 }
 
 
@@ -516,10 +404,9 @@ def capability_catalog() -> list[dict[str, Any]]:
 
 
 def static_catalog() -> list[dict[str, Any]]:
-    items = (french.catalog() + apewisdom.catalog() + ecb.catalog()
-             + cboe.catalog() + treasury.catalog() + cftc.catalog()
+    items = (cboe.catalog() + treasury.catalog() + cftc.catalog()
              + congress.catalog() + insider.catalog()
-             + thirteenf.catalog() + bls.catalog() + bea.catalog()) + [
+             + thirteenf.catalog() + bls.catalog()) + [
         {**item, "source": "yahoo-finance", "kind": "index"} for item in INDICES
     ] + [
         {**item, "source": "fred", "key_required": not fred.has_key()}

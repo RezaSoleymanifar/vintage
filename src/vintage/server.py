@@ -15,12 +15,9 @@ from mcp.server import MCPServer
 
 from . import cache, envelope, pit, registry
 from .engine import backtest as bt
-from .engine import benchmark as bm
 from .engine import honesty
 from .http import SourceError
-from .sources import (apewisdom, bea, bls, cboe, cftc, coinbase, congress, delistings, insider,
-                      ecb, edgar, finra, frames, fred, french, openap,
-                      openap_ports,
+from .sources import (bls, cboe, cftc, coinbase, congress, edgar, finra, fred, insider,
                       sector, thirteenf, treasury, yahoo)
 
 mcp = MCPServer(
@@ -31,7 +28,7 @@ mcp = MCPServer(
         "and `known_at` (when it first became public). Backtests may only use "
         "rows whose known_at precedes the trade date, and that is enforced "
         "structurally rather than by a flag.\n\n"
-        "Six verbs: resolve, discover, fetch, events, backtest, benchmark. "
+        "Five verbs: resolve, discover, fetch, events, backtest. "
         "Source is a parameter, never a separate tool. Fields are prefixed, "
         "`us-gaap:Assets`, `fred:CPIAUCSL`, `13f:value`, and `capabilities` "
         "returns every prefix with the arguments it needs and an example that "
@@ -52,8 +49,7 @@ mcp = MCPServer(
     version="0.9.0",
 )
 
-# Backtests keep their return series here so the model does not have to carry
-# thousands of numbers through the conversation to benchmark them.
+# Backtests keep their return series here, keyed by run_id.
 _runs: dict[str, pd.Series] = {}
 
 # The order the verbs are meant to be used in. Returned by `capabilities` so a
@@ -71,8 +67,6 @@ WORKFLOW = [
      "why": "when the question is about timing rather than values, what was filed, and when"},
     {"step": 6, "verb": "backtest",
      "why": "cross-sectional signal to returns, costs charged, held-out paths attached"},
-    {"step": 7, "verb": "benchmark",
-     "why": "take the run_id from backtest and price it against published factors"},
 ]
 
 HOUSE_RULES = [
@@ -167,23 +161,6 @@ async def resolve(identifier: str) -> str:
             suggested_next=[{"verb": "fetch", "args": {"field": key}}],
         )
 
-    if key.lower().startswith("french:"):
-        name = key.split(":", 1)[1]
-        if name not in french.DATASETS:
-            return envelope.fail(
-                "resolve",
-                f"Unknown French dataset {name!r}",
-                did_you_mean=list(french.DATASETS),
-            )
-        return envelope.respond(
-            "resolve",
-            entity=key,
-            kind="factor-dataset",
-            source=french.SOURCE,
-            components=french.DATASETS[name]["fields"],
-            suggested_next=[{"verb": "fetch", "args": {"field": key}}],
-        )
-
     try:
         hit = await edgar.resolve(key)
     except SourceError as exc:
@@ -233,11 +210,6 @@ async def discover(query: str, entity: str | None = None, limit: int = 25) -> st
                     break
         except SourceError as exc:
             warnings.append(str(exc))
-
-    try:
-        found.extend(await openap.search(query, limit=8))
-    except SourceError as exc:
-        warnings.append(str(exc))
 
     if fred.has_key():
         try:
@@ -291,11 +263,9 @@ async def fetch(
     """Fetch any field from any source, as point-in-time rows.
 
     Field forms: "us-gaap:Assets" (needs entity), "price:close" (needs
-    entity), "fred:CPIAUCSL", "french:ff3", "openap:Mom12m" (or "openap:*"
-    for all 331 published claims), "crypto:close" (needs an entity like
-    BTC-USD), "short:short_ratio" (needs an entity), "ape:all-stocks",
-    "13f:value" (needs a manager like BERKSHIRE), "bls:CUUR0000SA0",
-    "bea:T10101". Run discover first if unsure.
+    entity), "fred:CPIAUCSL", "crypto:close" (needs an entity like BTC-USD),
+    "short:short_ratio" (needs an entity), "13f:value" (needs a manager like
+    BERKSHIRE), "bls:CUUR0000SA0". Run discover first if unsure.
 
     `as_of` is the point-in-time switch: it drops every row that was not
     public on that date, so you see what a researcher on that day saw,
@@ -307,26 +277,8 @@ async def fetch(
     warnings: list[str] = []
 
     try:
-        if source == "french":
-            rows = await french.load(field.split(":", 1)[1])
-        elif source == "frames":
-            # frame:us-gaap/Assets/CY2023Q1I, taxonomy/tag/period, unit optional
-            parts = field.split(":", 1)[1].split("/")
-            if len(parts) < 3:
-                return envelope.fail(
-                    "fetch", "frame fields look like frame:us-gaap/Assets/CY2023Q1I",
-                    did_you_mean=["frame:us-gaap/Assets/CY2023Q1I",
-                                  "frame:us-gaap/Revenues/CY2023"])
-            taxonomy, tag, period = parts[0], parts[1], parts[-1]
-            unit = parts[2] if len(parts) > 3 else "USD"
-            rows = await frames.cross_section(tag, period, taxonomy=taxonomy,
-                                              unit=unit, limit=limit)
-            warnings += frames.warnings_for(period, rows)
-        elif source == "treasury":
+        if source == "treasury":
             rows = await treasury.yields(field.split(":", 1)[1], start=start, end=end)
-        elif source == "openap_ports":
-            rows = await openap_ports.returns(field.split(":", 1)[1], limit=limit)
-            warnings += openap_ports.warnings_for()
         elif source == "sector":
             if not entity:
                 return _needs_entity(field, hint=["AAPL", "JPM", "XOM"])
@@ -375,21 +327,6 @@ async def fetch(
         elif source == "bls":
             rows = await bls.series(field.split(":", 1)[1], start=start, end=end)
             warnings += bls.warnings_for(field, rows)
-        elif source == "bea":
-            spec = field.split(":", 1)[1]
-            rows = await bea.table(spec)
-            warnings += bea.warnings_for(spec, rows)
-        elif source == "delistings":
-            # Bulk history: one scan of EDGAR's quarterly indexes, then cached.
-            # `as_of` keeps its usual meaning here, delistings already public
-            # on that date. Inverting it to mean "still listed then" would have
-            # made one verb mean two opposite things depending on the field.
-            rows = delistings.load()
-            warnings += delistings.warnings_for(rows, as_of)
-        elif source == "ecb":
-            pair = field.split(":", 1)[1]
-            rows = await ecb.rates(pair, start=start, end=end)
-            warnings += ecb.warnings_for(pair)
         elif source == "cboe":
             sym = field.split(":", 1)[1]
             rows = await cboe.levels(sym, start=start, end=end)
@@ -404,13 +341,6 @@ async def fetch(
                 return _needs_entity(field)
             rows = await finra.short_volume(entity, field=field.split(":", 1)[1])
             warnings += finra.warnings_for(rows)
-        elif source == "apewisdom":
-            rows = await apewisdom.mentions(field.split(":", 1)[1], limit=limit)
-            warnings += apewisdom.warnings_for(rows)
-        elif source == "openap":
-            name = field.split(":", 1)[1]
-            # "openap:*" is the whole scoreboard; a bare acronym is one claim.
-            rows = await openap.load() if name in ("*", "") else [await openap.get(name)]
         elif source == "fred":
             rows = await fred.observations(
                 field.split(":", 1)[1], start=start, end=end
@@ -504,11 +434,6 @@ async def fetch(
 
 
 def _fetch_next(field: str, entity: str | None) -> list[dict[str, Any]]:
-    if field.startswith("openap:"):
-        return [{"verb": "backtest",
-                 "why": "replicate the claim and compare your Sharpe to the published one"}]
-    if field.startswith("french:"):
-        return [{"verb": "backtest", "why": "build a factor and score it against this"}]
     if field.startswith("price:") and entity:
         return [{"verb": "backtest", "args": {"universe": [entity]},
                  "why": "test a signal on this price history"}]
@@ -666,55 +591,7 @@ async def backtest(
         excluded=missing,
         warnings=warnings,
         suggested_next=[
-            {"verb": "benchmark", "args": {"run_id": run_id, "dataset": "ff3"},
-             "why": "find out whether this is just a known factor in disguise"}
-        ],
-    )
-
-
-# -------------------------------------------------------------- benchmark
-
-
-@mcp.tool()
-async def benchmark(run_id: str, dataset: str = "ff3") -> str:
-    """Score a backtest against the published Fama-French factors.
-
-    Answers the question that decides whether a result is interesting: did you
-    discover something, or rebuild a factor that has been public since 1993?
-
-    Datasets: ff3, ff5, momentum, ff3_daily, industry49.
-    """
-    series = _runs.get(run_id)
-    if series is None:
-        return envelope.fail(
-            "benchmark",
-            f"No backtest called {run_id!r} in this session",
-            did_you_mean=list(_runs) or ["run a backtest first"],
-        )
-
-    try:
-        rows = await french.load(dataset)
-    except SourceError as exc:
-        return envelope.fail("benchmark", str(exc))
-
-    frame = pd.DataFrame(rows).pivot_table(
-        index="observed_at", columns="field", values="value", aggfunc="last"
-    )
-    result = bm.compare(series, frame)
-    if "error" in result:
-        return envelope.fail("benchmark", result["error"])
-
-    return envelope.respond(
-        "benchmark",
-        run_id=run_id,
-        dataset=dataset,
-        result=result,
-        warnings=[
-            "French factors carry no filing date, so this comparison is not "
-            "point-in-time. That is fine for scoring, not for trading."
-        ],
-        suggested_next=[
-            {"verb": "backtest", "why": "vary one spec choice and see if the alpha survives"}
+            {"verb": "backtest", "why": "vary one spec choice and see if the result survives"}
         ],
     )
 
